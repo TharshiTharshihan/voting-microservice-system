@@ -1,0 +1,2 @@
+# Local secrets: database login and JWT secret
+.env
