@@ -1,0 +1,75 @@
+// The browser calls each microservice directly.
+const AUTH_URL = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:8081'
+const VOTING_URL = import.meta.env.VITE_VOTING_URL ?? 'http://localhost:8082'
+
+const SESSION_KEY = 'show-of-hands.session'
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request(url, options) {
+  let response
+  try {
+    response = await fetch(url, options)
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Is the service running?")
+  }
+
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new ApiError(response.status, body?.message ?? 'Something went wrong. Try again.')
+  }
+  return body
+}
+
+function authHeaders(token) {
+  return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+}
+
+export function signIn(email, password) {
+  return request(`${AUTH_URL}/api/auth/signin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+}
+
+export function fetchPolls(token) {
+  return request(`${VOTING_URL}/api/polls`, { headers: authHeaders(token) })
+}
+
+export function castVote(token, pollId, optionId) {
+  return request(`${VOTING_URL}/api/polls/${pollId}/votes`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ optionId }),
+  })
+}
+
+export function loadSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function saveSession(session) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  } catch {
+    // Private windows can block storage. The session then lasts until a reload.
+  }
+}
+
+export function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY)
+  } catch {
+    // Nothing was stored.
+  }
+}

@@ -1,0 +1,887 @@
+:root {
+  --ink: #191919;
+  --ink-soft: #55565a;
+  --rule-soft: #d4d5d8;
+  --paper: #ffffff;
+  --desk: #e7e8ea;
+  --marker: #ffe14a;
+  --bar: #b9babd;
+  --track: #f0f0f1;
+  --stamp: #c5321f;
+  --error: #b3261e;
+  --focus: #1746d1;
+  --line: 1.5px solid var(--ink);
+  --sans: 'Libre Franklin', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.45 var(--sans);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Shared controls */
+.button {
+  min-height: 46px;
+  padding: 10px 24px;
+  border: var(--line);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 16px var(--sans);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--marker);
+  color: var(--ink);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.button-wide {
+  width: 100%;
+}
+
+.link-button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.form-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--error);
+  background: #fbeeec;
+  color: var(--error);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* Sign-in */
+.signin {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.signin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--marker);
+}
+
+.signin-name {
+  margin: 0;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.arguments {
+  margin: 0;
+  font-weight: 900;
+  font-size: clamp(32px, 4.7vw, 76px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.argument {
+  display: block;
+}
+
+.argument-or {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.signin-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.signin-panel-foot p {
+  flex: 1 1 220px;
+  max-width: 340px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.tally-marks {
+  flex: none;
+  width: 150px;
+  height: auto;
+}
+
+.signin-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.signin-form {
+  width: 100%;
+  max-width: 380px;
+}
+
+.signin-form h2 {
+  margin: 0;
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.signin-rule {
+  margin: 8px 0 32px;
+  color: var(--ink-soft);
+}
+
+.signin-form label {
+  display: block;
+  margin: 0 0 5px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.field,
+.password-field {
+  width: 100%;
+  min-height: 46px;
+  border: var(--line);
+  border-radius: 0;
+  background: var(--paper);
+}
+
+.field {
+  display: block;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.password-field {
+  display: flex;
+  align-items: stretch;
+}
+
+.password-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.password-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+/* Edge draws its own eye button, which would sit beside this one. */
+.password-field input::-ms-reveal,
+.password-field input::-ms-clear {
+  display: none;
+}
+
+.eye-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--rule-soft);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.eye-button:hover {
+  background: var(--marker);
+}
+
+.eye-button:focus-visible {
+  outline-offset: -3px;
+}
+
+.field-help {
+  margin: 5px 0 20px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.field-help.is-warning {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.signin-note {
+  margin: 24px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule-soft);
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.signin-note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Signed-in page */
+.desk {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--desk);
+}
+
+.masthead {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.masthead-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 24px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.progress-cells {
+  display: flex;
+  gap: 3px;
+}
+
+.progress-cell {
+  width: 20px;
+  height: 10px;
+  border: 1px solid var(--paper);
+  transition: background-color 200ms;
+}
+
+.progress-cell.is-done {
+  border-color: var(--marker);
+  background: var(--marker);
+}
+
+.masthead-user {
+  display: flex;
+  flex: 1 1 200px;
+  justify-content: flex-end;
+  gap: 16px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.masthead-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.new-account {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  padding: 9px 24px;
+  background: var(--marker);
+  font-size: 15px;
+}
+
+.new-account p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.new-account strong {
+  font-weight: 600;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+.loading,
+.load-error {
+  padding: 32px 0;
+}
+
+.load-error p {
+  margin: 0 0 8px;
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* The poll list sits against the ballot like tabs on a sheet of paper. */
+.layout {
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr);
+  align-items: start;
+}
+
+.poll-index ol {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poll-link {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px 14px 12px;
+  border: 1.5px solid transparent;
+  border-right: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.poll-link:hover:not(.is-active) {
+  background: #f3f3f4;
+}
+
+.poll-link.is-active {
+  z-index: 1;
+  margin-right: -1.5px;
+  border-color: var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.poll-link-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: var(--line);
+  background: var(--paper);
+  font: 400 14px var(--mono);
+}
+
+.poll-link-number.is-voted {
+  background: var(--marker);
+}
+
+.poll-link-text {
+  min-width: 0;
+}
+
+.poll-link-question {
+  display: block;
+}
+
+.poll-link-status {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.ballot {
+  min-width: 0;
+  border: var(--line);
+  background: var(--paper);
+}
+
+.ballot-missing {
+  margin: 0;
+  padding: 40px;
+}
+
+/* A dashed line reads as a perforated edge on the slip. */
+.ballot-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px clamp(16px, 4vw, 40px);
+  border-bottom: 1.5px dashed var(--ink);
+  font: 400 13px var(--mono);
+}
+
+.ballot-body {
+  position: relative;
+  padding: clamp(24px, 4vw, 36px) clamp(16px, 4vw, 40px) 12px;
+}
+
+.ballot-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 20px clamp(16px, 4vw, 40px);
+  border-top: 1.5px dashed var(--ink);
+}
+
+.poll-question {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(27px, 4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.has-stamp .poll-question {
+  padding-right: clamp(84px, 16vw, 130px);
+}
+
+.poll-note {
+  margin: 12px 0 24px;
+  color: var(--ink-soft);
+}
+
+/* Choices */
+.choices {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-top: var(--line);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 19px;
+  cursor: pointer;
+}
+
+/* The highlight sweeps across the row like a marker pen. */
+.choice::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--marker);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.choice:hover:not(.is-selected) {
+  background: #f3f3f4;
+}
+
+.choice.is-selected {
+  font-weight: 600;
+}
+
+.choice.is-selected::before {
+  transform: scaleX(1);
+}
+
+.choice input {
+  position: absolute;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice-box,
+.choice-label {
+  position: relative;
+  z-index: 1;
+}
+
+.choice-box {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.choice-box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.choice-box path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.choice.is-selected .choice-box path {
+  stroke-dashoffset: 0;
+}
+
+.choice input:focus-visible + .choice-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ballot-hint {
+  flex: 1 1 200px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.skip-link {
+  font-size: 15px;
+}
+
+/* Results */
+.stamp {
+  position: absolute;
+  top: clamp(20px, 3vw, 30px);
+  right: clamp(14px, 3vw, 36px);
+  padding: 3px 10px;
+  border: 3px solid var(--stamp);
+  color: var(--stamp);
+  font-weight: 900;
+  font-size: clamp(16px, 2.4vw, 22px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  opacity: 0.88;
+}
+
+.result-summary {
+  color: var(--ink);
+}
+
+.results {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  border-top: var(--line);
+}
+
+.result {
+  padding: 11px 0 14px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.result-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 7px;
+}
+
+.result-label {
+  font-size: 18px;
+}
+
+.is-mine .result-label {
+  font-weight: 600;
+}
+
+.result-mine {
+  margin-left: 8px;
+  padding: 1px 6px;
+  background: var(--marker);
+  font-weight: 400;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.result-count {
+  font: 400 17px var(--mono);
+  white-space: nowrap;
+}
+
+.result-count small {
+  margin-left: 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.result-track {
+  height: 14px;
+  background: var(--track);
+}
+
+.result-bar {
+  height: 100%;
+  min-width: 2px;
+  background: var(--bar);
+}
+
+.is-mine .result-bar {
+  background: var(--marker);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.next-poll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  width: 100%;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.next-poll strong {
+  grid-row: 2;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.next-poll:hover strong {
+  text-decoration: underline;
+}
+
+.next-arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 28px;
+}
+
+.your-ballot {
+  width: 100%;
+}
+
+.your-ballot h3 {
+  margin: 0 0 12px;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+
+.your-ballot dl {
+  margin: 0;
+}
+
+.your-ballot dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 15px;
+}
+
+.your-ballot dt {
+  color: var(--ink-soft);
+}
+
+.your-ballot dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Tablet and phone */
+@media (max-width: 860px) {
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .signin-panel {
+    gap: 18px;
+    padding: 20px 16px;
+  }
+
+  .arguments {
+    font-size: clamp(27px, 8.2vw, 60px);
+  }
+
+  .signin-panel-foot {
+    display: none;
+  }
+
+  .signin-main {
+    display: block;
+    padding: 28px 16px 48px;
+  }
+
+  .signin-form {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .masthead-inner {
+    padding: 10px 16px;
+  }
+
+  .progress {
+    margin-left: auto;
+  }
+
+  .masthead-user {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+
+  .new-account {
+    justify-content: flex-start;
+    padding: 9px 16px;
+  }
+
+  .page {
+    padding: 16px 16px 48px;
+  }
+
+  /* On small screens the list becomes four numbered tabs above the ballot. */
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .poll-index ol {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .poll-link {
+    justify-content: center;
+    padding: 8px 0;
+    border: 1.5px solid transparent;
+    border-bottom: 0;
+  }
+
+  .poll-link.is-active {
+    margin: 0 0 -1.5px;
+    padding-bottom: 9.5px;
+  }
+
+  .poll-link-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .result-count small {
+    display: block;
+    margin: 0;
+    text-align: right;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choice::before {
+    transition: transform 180ms ease-out;
+  }
+
+  .choice-box path {
+    transition: stroke-dashoffset 120ms ease-out;
+  }
+
+  .choice.is-selected .choice-box path:last-child {
+    transition-delay: 90ms;
+  }
+
+  .result-bar {
+    animation: grow 480ms ease-out;
+    transform-origin: left;
+  }
+
+  .stamp {
+    animation: stamp-down 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes stamp-down {
+    from {
+      opacity: 0;
+      transform: rotate(-7deg) scale(1.7);
+    }
+  }
+}
