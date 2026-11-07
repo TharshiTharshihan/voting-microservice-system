@@ -1,4 +1,5 @@
 node_modules
 dist
 *.local
-package*
+package-lock.json
+.env
