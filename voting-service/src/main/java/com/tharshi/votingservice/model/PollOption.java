@@ -36,6 +36,11 @@ public class PollOption {
         this.displayOrder = displayOrder;
     }
 
+    public void update(String label, int displayOrder) {
+        this.label = label;
+        this.displayOrder = displayOrder;
+    }
+
     public Long getId() {
         return id;
     }

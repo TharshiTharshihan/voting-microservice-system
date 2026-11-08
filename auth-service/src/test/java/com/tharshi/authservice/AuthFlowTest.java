@@ -130,7 +130,7 @@ class AuthFlowTest {
 
     @Test
     void adminSignsInWithoutCreatingAUserRow() throws Exception {
-        String token = tokenFrom(signIn("Admin@Gmail.com", "pass-admin123")
+        String token = tokenFrom(signIn("Admin@Gmail.com", "admin123")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.admin").value(true))
                 .andExpect(jsonPath("$.email").value("admin@gmail.com")));
@@ -159,7 +159,7 @@ class AuthFlowTest {
     void adminStatsCountRegisteredUsers() throws Exception {
         signIn("one@example.com", "correct-horse");
         signIn("two@example.com", "correct-horse");
-        String token = tokenFrom(signIn("admin@gmail.com", "pass-admin123"));
+        String token = tokenFrom(signIn("admin@gmail.com", "admin123"));
 
         mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -169,7 +169,7 @@ class AuthFlowTest {
     @Test
     void anOldUserRowForTheAdminEmailIsNotCountedAndGivesNoAccess() throws Exception {
         userRepo.saveAndFlush(new User("admin@gmail.com", "old-hash"));
-        String token = tokenFrom(signIn("admin@gmail.com", "pass-admin123"));
+        String token = tokenFrom(signIn("admin@gmail.com", "admin123"));
 
         mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.registeredUsers").value(0));

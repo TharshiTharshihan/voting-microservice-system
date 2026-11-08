@@ -82,7 +82,7 @@ export default function PollBallot({ poll, polls, position, token, nextPoll, onU
 
       <div className="ballot-body">
         <h2 className="poll-question">{poll.question}</h2>
-        <p className="poll-note">{poll.note}</p>
+        {poll.note && <p className="poll-note">{poll.note}</p>}
 
         <fieldset className="choices" disabled={busy}>
           <legend className="visually-hidden">{poll.question}</legend>

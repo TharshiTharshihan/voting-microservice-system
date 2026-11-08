@@ -26,7 +26,8 @@ public class Poll {
     @Column(nullable = false)
     private String note;
 
-    @OneToMany(mappedBy = "poll", cascade = CascadeType.ALL)
+    // orphanRemoval deletes an option's row when it's taken out of this list.
+    @OneToMany(mappedBy = "poll", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC")
     private List<PollOption> options = new ArrayList<>();
 
@@ -37,8 +38,17 @@ public class Poll {
         this.question = question;
         this.note = note;
         for (int i = 0; i < optionLabels.size(); i++) {
-            options.add(new PollOption(this, optionLabels.get(i), i));
+            addOption(optionLabels.get(i), i);
         }
+    }
+
+    public void update(String question, String note) {
+        this.question = question;
+        this.note = note;
+    }
+
+    public void addOption(String label, int displayOrder) {
+        options.add(new PollOption(this, label, displayOrder));
     }
 
     public Long getId() {

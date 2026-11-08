@@ -59,6 +59,41 @@ export async function fetchAdminStats(token) {
   return { ...users, ...votes }
 }
 
+// voting-service checks the super password again on every change, not just once.
+function superHeaders(token, superPassword) {
+  return { ...authHeaders(token), 'X-Super-Password': superPassword }
+}
+
+export function checkSuperPassword(token, superPassword) {
+  return request(`${VOTING_URL}/api/admin/super-password/check`, {
+    method: 'POST',
+    headers: superHeaders(token, superPassword),
+  })
+}
+
+export function createPoll(token, superPassword, poll) {
+  return request(`${VOTING_URL}/api/admin/polls`, {
+    method: 'POST',
+    headers: superHeaders(token, superPassword),
+    body: JSON.stringify(poll),
+  })
+}
+
+export function updatePoll(token, superPassword, pollId, poll) {
+  return request(`${VOTING_URL}/api/admin/polls/${pollId}`, {
+    method: 'PUT',
+    headers: superHeaders(token, superPassword),
+    body: JSON.stringify(poll),
+  })
+}
+
+export function deletePoll(token, superPassword, pollId) {
+  return request(`${VOTING_URL}/api/admin/polls/${pollId}`, {
+    method: 'DELETE',
+    headers: superHeaders(token, superPassword),
+  })
+}
+
 export function loadSession() {
   try {
     return JSON.parse(localStorage.getItem(SESSION_KEY))

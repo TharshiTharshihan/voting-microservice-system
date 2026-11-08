@@ -1,6 +1,8 @@
 # Show of Hands: a voting system built with microservices
 
-Users sign in with an email and password, then vote once in each of four polls. An admin panel shows the vote counts and percentages.
+Users sign in with an email and password, then vote once in each question. An admin panel shows the vote counts and percentages, and lets the site owner add, edit and delete questions.
+
+**Testing, Docker, GitHub Actions and deploying to Vercel and Render are in [TESTING_AND_DEPLOYMENT.md](TESTING_AND_DEPLOYMENT.md).**
 
 | Folder | What it is | Port | Database |
 |---|---|---|---|
@@ -215,14 +217,36 @@ Sign in on the normal sign-in page with the demo admin login, and you're taken t
 
 | Email | Password |
 |---|---|
-| `admin@gmail.com` | `pass-admin123` |
+| `admin@gmail.com` | `admin123` |
 
-The panel shows the number of registered users, how many people voted, turnout, total votes, and the votes and percentage for each option in every poll.
+The panel shows the number of registered users, how many people voted, turnout, total votes, and the votes and percentage for each option in every question.
 
-- **The login is public.** It's hard-coded in `AuthService.java` and shown on the sign-in page, so anyone can open the panel.
-- **The panel is read-only and shows totals only.** It never shows who voted for what, and the admin account can't vote. Keep it this way unless you replace the public login.
+- **The login is public.** It's hard-coded in `AuthService.java` and shown on the sign-in page, so anyone can open the panel and see the counts.
+- **The panel shows totals only.** It never shows who voted for what, and the admin account can't vote.
 - **It bypasses the "vote first" rule.** Anyone using the admin login can see results before voting.
 - **Users and votes come from different services.** The browser asks `GET /api/admin/stats` on both `auth-service` and `voting-service`, because each service only reads its own database.
+
+### Add, edit and delete questions
+
+The **Add question**, **Edit** and **Delete** buttons ask for the **super password** first. The default is `tharshihan`. The public admin login alone can't change anything.
+
+- **Add:** a question, an optional note shown under it, and 2 to 10 options.
+- **Edit:** change the wording, add options, reorder them, or remove options.
+- **Delete:** removes the question, its options and all its votes. The dialog says how many votes will be lost. This can't be undone.
+
+Rules that protect the results:
+
+- **An option with votes can be renamed but not removed.** Removing it would quietly delete people's votes. To remove those votes, delete the whole question.
+- **Renaming an option keeps its votes.** Use renaming to fix typos, not to swap in a different answer, or the old votes will count for the new one.
+- **The 4 sample questions are only added once,** the first time `voting-service` starts on an empty database. Deleting every question won't bring them back.
+
+How the super password is checked:
+
+- `voting-service` checks it on **every** change, not just when the dialog opens, so the browser can't skip it.
+- Changes need **both** the admin login and the super password.
+- After **5 wrong tries** in a row, all tries are refused for **10 minutes**, even with the right password. This stops guessing, but it also means someone typing wrong passwords on purpose can block you for 10 minutes.
+- The browser keeps the password only while the dialog is open. It's never saved.
+- It's set in `voting-service/src/main/resources/application.properties` as `app.admin.super-password=${SUPER_PASSWORD:tharshihan}`. Set `SUPER_PASSWORD` in `.env` or on your host to change it without editing code.
 
 ## What to know before deploying
 
@@ -230,7 +254,7 @@ The panel shows the number of registered users, how many people voted, turnout, 
 
 - **Anyone can open the admin panel.** The admin login is public, so everyone who visits the site can see the counts. To make the panel private, change the password in `AuthService.java` and remove the login from `SignIn.jsx`. It's still in the code, so anyone who can read the repo can see it.
 - **The admin login reveals results before voting.** The app normally hides results until someone has voted, so early results can't sway them. Anyone using the admin login skips that rule.
-- **Replace the public login before adding admin controls.** It's safe today only because the panel can't change anything. If it could edit or close polls, anyone could do that too.
+- **Change the super password before you deploy.** The default, `tharshihan`, is written in `application.properties`. If your repository is public, anyone can read it there and change your questions. Set your own `SUPER_PASSWORD` on the host. Use a long password that isn't a name or a word, because anyone can open the admin panel and try passwords.
 - **Votes can't be fully trusted yet.** Emails aren't verified, so one person can vote several times using made-up addresses. See [Known limits](#known-limits).
 
 ### Settings to change
@@ -243,6 +267,7 @@ Set these on your host. The `.env` file is ignored by Git, so it won't be deploy
 | `DB_USERNAME`, `DB_PASSWORD` | Both services | Your database login. Don't reuse your local password. |
 | `JWT_SECRET` | Both services | A new random secret of at least 32 characters. It must be the same in both services. Don't reuse your local one. |
 | `APP_CORS_ALLOWED_ORIGIN` | Both services | Your website's address, such as `https://vote.example.com`. Other addresses are blocked. |
+| `SUPER_PASSWORD` | `voting-service` | The password needed to add, edit or delete questions. Don't leave it as the default. |
 | `VITE_AUTH_URL` | React client | The public address of `auth-service`. |
 | `VITE_VOTING_URL` | React client | The public address of `voting-service`. |
 
@@ -261,13 +286,15 @@ After deploying, sign in as a test user and cast a vote, then check that the cou
 
 ## Run the tests
 
-From `auth-service` or `voting-service`:
-
 ```powershell
+# Backend: from auth-service or voting-service
 .\mvnw.cmd test
+
+# Frontend: from voting-client
+npm test
 ```
 
-The tests use a temporary in-memory database, so they don't need PostgreSQL and don't touch your data.
+The backend tests use a temporary in-memory database, so they don't need PostgreSQL and don't touch your data. The frontend tests don't call the services. [TESTING_AND_DEPLOYMENT.md](TESTING_AND_DEPLOYMENT.md#run-the-tests) lists what each test covers.
 
 ## Known limits
 
@@ -276,9 +303,11 @@ The tests use a temporary in-memory database, so they don't need PostgreSQL and 
 - **There's no password reset.** To reset a user, delete their row from `users` in pgAdmin. Their votes stay, and the next sign-in with that email sets a new password.
 - **Sign-in attempts aren't rate limited.** Add a limit before putting this on the public internet.
 - **The admin login is public and hard-coded.** See [What to know before deploying](#what-to-know-before-deploying).
+- **The super password lockout is shared by everyone.** It doesn't tell people apart, so repeated wrong tries block the real owner too, for 10 minutes.
+- **Deleted questions can't be restored.** Back up the database if you might need them.
 - **The app is set up for local use by default.** The same section lists what to change for a real deployment.
 
-To change the polls, edit `PollSeeder.java`. It only runs when the `poll` table is empty, so changes apply to a new database.
+To change the questions, use the [admin panel](#add-edit-and-delete-questions). The sample questions in `PollSeeder.java` are only added once, to an empty database.
 
 ## Ideas for improvement
 
@@ -286,12 +315,11 @@ None of these are built yet. Each section is in rough priority order, and effort
 
 ### Start here
 
-These four give the most value for the effort:
+These three give the most value for the effort:
 
-1. **Docker Compose:** start everything with one command.
-2. **Google sign-in:** make "one email, one vote" trustworthy.
-3. **Poll management and closing dates:** run new polls without editing code.
-4. **Tests on real PostgreSQL:** catch database problems the in-memory tests can't.
+1. **Google sign-in:** make "one email, one vote" trustworthy.
+2. **Closing dates:** give each question a clear end and final result.
+3. **Tests on real PostgreSQL:** catch database problems the in-memory tests can't.
 
 ### Make the votes trustworthy
 
@@ -307,8 +335,8 @@ These four give the most value for the effort:
 
 | Idea | Why it helps | Effort |
 |---|---|---|
-| Poll management for admins | Create, edit and close polls from the website instead of editing `PollSeeder.java`. Needs a private admin login first. | Large |
-| Closing dates | Gives each poll a clear end and final result. | Small |
+| Closing dates | Gives each question a clear end and final result. | Small |
+| Private admin accounts | A real admin login per person would replace the public login and the shared super password, and show who changed what. | Medium |
 | Shuffle the option order | Python is always listed first in its poll, and first place can attract extra votes. Shuffling for each voter reduces this. | Small |
 | Live results | Update the bars as votes arrive, using Server-Sent Events. | Medium |
 | Public results page | Let people see final results for closed polls and share a link without signing in. | Small |
@@ -319,9 +347,8 @@ These four give the most value for the effort:
 
 | Idea | Why it helps | Effort |
 |---|---|---|
-| Docker Compose | Starts PostgreSQL, both services and the client with one command, without pgAdmin setup. | Small |
 | Tests on real PostgreSQL with Testcontainers | The automated tests use H2, which doesn't behave exactly like PostgreSQL. | Small |
-| Automatic checks with GitHub Actions | Runs the tests on every push. | Small |
+| Browser tests with Playwright | Tests the full flow in a real browser, including what the unit tests can't, such as the dialog hiding the page behind it. | Medium |
 | Database migrations with Flyway | `ddl-auto=update` can't safely handle every change, such as renaming a column. Flyway keeps each change as a versioned script. | Medium |
 | Health checks with Spring Boot Actuator | Shows whether each service and its database are working. | Small |
 | API documentation with springdoc-openapi | Generates a page listing every endpoint, which is also useful for testing. | Small |

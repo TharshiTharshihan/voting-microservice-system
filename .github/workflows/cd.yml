@@ -1,0 +1,65 @@
+# CD: deploys after CI passes on main.
+# Optional. It does nothing until you add the secrets below, so it's safe to keep.
+# Use it only if you turn off Render's and Vercel's own auto-deploys,
+# otherwise every push deploys twice. See TESTING_AND_DEPLOYMENT.md, "Option B".
+#
+# Secrets (GitHub > Settings > Secrets and variables > Actions):
+#   RENDER_AUTH_DEPLOY_HOOK, RENDER_VOTING_DEPLOY_HOOK   Render > service > Settings > Deploy Hook
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID       Vercel > Account Settings > Tokens, and .vercel/project.json
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-backend:
+    name: Deploy services to Render
+    runs-on: ubuntu-latest
+    # Only deploy when CI passed on a push, not on a pull request.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    env:
+      AUTH_HOOK: ${{ secrets.RENDER_AUTH_DEPLOY_HOOK }}
+      VOTING_HOOK: ${{ secrets.RENDER_VOTING_DEPLOY_HOOK }}
+    steps:
+      - name: Deploy auth-service
+        if: env.AUTH_HOOK != ''
+        run: curl -fsS -X POST "$AUTH_HOOK"
+
+      - name: Deploy voting-service
+        if: env.VOTING_HOOK != ''
+        run: curl -fsS -X POST "$VOTING_HOOK"
+
+  deploy-frontend:
+    name: Deploy voting-client to Vercel
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    # Runs from the repo root. The Vercel project's Root Directory setting points it at voting-client.
+    steps:
+      - uses: actions/checkout@v4
+        if: env.VERCEL_TOKEN != ''
+        with:
+          # Deploy exactly the commit that CI tested.
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-node@v4
+        if: env.VERCEL_TOKEN != ''
+        with:
+          node-version: '20'
+
+      # Pulls the project's settings, including VITE_AUTH_URL and VITE_VOTING_URL.
+      - name: Build and deploy
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"

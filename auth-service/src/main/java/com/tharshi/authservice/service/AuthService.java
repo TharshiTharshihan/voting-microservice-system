@@ -1,5 +1,14 @@
 package com.tharshi.authservice.service;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.tharshi.authservice.dto.AdminStatsResponse;
 import com.tharshi.authservice.dto.SignInRequest;
@@ -7,14 +16,6 @@ import com.tharshi.authservice.dto.SignInResponse;
 import com.tharshi.authservice.exception.ApiException;
 import com.tharshi.authservice.model.User;
 import com.tharshi.authservice.repo.UserRepo;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
-import java.util.Optional;
 
 /**
  * Service layer: the sign-in rules.
@@ -29,10 +30,11 @@ public class AuthService {
 
     /**
      * Demo admin login. It's shown on the sign-in page, so anyone can use it.
-     * The admin panel is read-only and shows totals only for that reason.
+     * The admin panel shows totals only for that reason, and changing questions
+     * also needs the super password, which voting-service checks.
      */
     private static final String ADMIN_EMAIL = "admin@gmail.com";
-    private static final String ADMIN_PASSWORD = "pass-admin123";
+    private static final String ADMIN_PASSWORD = "admin123";
 
     private static final String BEARER = "Bearer ";
 

@@ -132,7 +132,7 @@ export default function SignIn({ onSignedIn }) {
 
           <p className="signin-note">
             <strong>Want to see the vote counts?</strong> Sign in with the demo admin login:
-            {' '}<code>admin@gmail.com</code> / <code>pass-admin123</code>
+            {' '}<code>admin@gmail.com</code> / <code>admin123</code>
           </p>
         </form>
       </main>

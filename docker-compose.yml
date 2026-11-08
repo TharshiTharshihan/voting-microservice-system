@@ -1,0 +1,63 @@
+# Runs the whole app with one command: docker compose up --build
+# It reads DB_USERNAME, DB_PASSWORD, JWT_SECRET and SUPER_PASSWORD from the .env file next to this one.
+# Open http://localhost:8080 when it's running.
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    # Not published to your computer, so it doesn't clash with a PostgreSQL you already run on 5432.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 5s
+      retries: 10
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      DB_HOST: db
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      APP_CORS_ALLOWED_ORIGIN: http://localhost:8080
+    ports:
+      - "8081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  voting-service:
+    build: ./voting-service
+    environment:
+      DB_HOST: db
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      SUPER_PASSWORD: ${SUPER_PASSWORD:-tharshihan}
+      APP_CORS_ALLOWED_ORIGIN: http://localhost:8080
+    ports:
+      - "8082:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./voting-client
+      args:
+        # The browser calls the services, so these are addresses on your computer.
+        VITE_AUTH_URL: http://localhost:8081
+        VITE_VOTING_URL: http://localhost:8082
+    ports:
+      - "8080:80"
+    depends_on:
+      - auth-service
+      - voting-service
+
+volumes:
+  db-data:

@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchAdminStats } from '../api.js'
+import QuestionDialog from '../components/QuestionDialog.jsx'
 
 function percentOf(part, whole) {
   return whole === 0 ? 0 : Math.round((part * 100) / whole)
 }
 
-function PollResults({ poll }) {
+function PollResults({ poll, onEdit, onDelete }) {
   const ranked = [...poll.options].sort((a, b) => b.votes - a.votes)
   const topVotes = ranked[0]?.votes ?? 0
 
   return (
     <section className="admin-poll">
-      <h2>{poll.question}</h2>
+      <div className="admin-poll-head">
+        <h2>{poll.question}</h2>
+        <span className="admin-poll-tools">
+          <button className="link-button" onClick={onEdit} aria-label={`Edit "${poll.question}"`}>Edit</button>
+          <button className="link-button" onClick={onDelete} aria-label={`Delete "${poll.question}"`}>Delete</button>
+        </span>
+      </div>
       <p>{poll.totalVotes.toLocaleString()} {poll.totalVotes === 1 ? 'vote' : 'votes'}</p>
 
       <table className="admin-table">
@@ -46,6 +53,8 @@ export default function Admin({ session, onSignOut }) {
   const [stats, setStats] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
+  const [action, setAction] = useState(null)
+  const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
     setBusy(true)
@@ -65,6 +74,17 @@ export default function Admin({ session, onSignOut }) {
   useEffect(() => {
     load()
   }, [load])
+
+  function openAction(next) {
+    setNotice('')
+    setAction(next)
+  }
+
+  function handleDone(message) {
+    setAction(null)
+    setNotice(message)
+    load()
+  }
 
   return (
     <div className="desk">
@@ -98,6 +118,8 @@ export default function Admin({ session, onSignOut }) {
           </div>
         )}
 
+        {notice && <p className="admin-notice" role="status">{notice}</p>}
+
         {!stats && !error && <p className="loading">Counting the votes…</p>}
 
         {stats && (
@@ -122,10 +144,34 @@ export default function Admin({ session, onSignOut }) {
               </div>
             </dl>
 
-            {stats.polls.map((poll) => <PollResults key={poll.id} poll={poll} />)}
+            <div className="admin-questions-head">
+              <h2>Questions</h2>
+              <button className="button" onClick={() => openAction({ type: 'add' })}>Add question</button>
+            </div>
+
+            {stats.polls.length === 0 && <p className="admin-empty">There are no questions. Add one to start voting.</p>}
+
+            {stats.polls.map((poll) => (
+              <PollResults
+                key={poll.id}
+                poll={poll}
+                onEdit={() => openAction({ type: 'edit', poll })}
+                onDelete={() => openAction({ type: 'delete', poll })}
+              />
+            ))}
           </>
         )}
       </main>
+
+      {action && (
+        <QuestionDialog
+          action={action}
+          token={session.token}
+          onDone={handleDone}
+          onClose={() => setAction(null)}
+          onSessionExpired={onSignOut}
+        />
+      )}
     </div>
   )
 }

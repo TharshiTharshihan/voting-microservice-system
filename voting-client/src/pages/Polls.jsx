@@ -96,7 +96,9 @@ export default function Polls({ session, onSignOut }) {
 
         {!polls && !error && <p className="loading">Counting the votes…</p>}
 
-        {polls && (
+        {polls?.length === 0 && <p className="loading">There are no questions to vote on yet. Check back later.</p>}
+
+        {polls?.length > 0 && (
           <div className="layout">
             <nav className="poll-index" aria-label="Polls">
               <ol>

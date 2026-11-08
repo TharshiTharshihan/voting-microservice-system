@@ -1,0 +1,50 @@
+# Render Blueprint: creates both services from this repo.
+# Render > New > Blueprint > pick this repo. It asks for every "sync: false" value.
+# The databases aren't created here. See TESTING_AND_DEPLOYMENT.md, "Step 1".
+
+envVarGroups:
+  - name: voting-shared
+    envVars:
+      # Both services must use the same secret. Render makes a random 256-bit value.
+      - key: JWT_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: voting-auth-service
+    runtime: docker
+    plan: free
+    dockerContext: ./auth-service
+    dockerfilePath: ./auth-service/Dockerfile
+    # Deploy only after the GitHub Actions checks on main pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - fromGroup: voting-shared
+      - key: SPRING_DATASOURCE_URL
+        sync: false # jdbc:postgresql://<host>/auth_db?sslmode=require
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_CORS_ALLOWED_ORIGIN
+        sync: false # https://<your-project>.vercel.app
+
+  - type: web
+    name: voting-voting-service
+    runtime: docker
+    plan: free
+    dockerContext: ./voting-service
+    dockerfilePath: ./voting-service/Dockerfile
+    autoDeployTrigger: checksPass
+    envVars:
+      - fromGroup: voting-shared
+      - key: SPRING_DATASOURCE_URL
+        sync: false # jdbc:postgresql://<host>/voting_db?sslmode=require
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_CORS_ALLOWED_ORIGIN
+        sync: false
+      - key: SUPER_PASSWORD
+        sync: false
