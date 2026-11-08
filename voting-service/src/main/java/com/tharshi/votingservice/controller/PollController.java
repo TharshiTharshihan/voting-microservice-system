@@ -2,6 +2,7 @@ package com.tharshi.votingservice.controller;
 
 import com.tharshi.votingservice.dto.PollResponse;
 import com.tharshi.votingservice.dto.VoteRequest;
+import com.tharshi.votingservice.exception.ApiException;
 import com.tharshi.votingservice.security.AuthInterceptor;
 import com.tharshi.votingservice.service.PollService;
 import jakarta.validation.Valid;
@@ -41,7 +42,12 @@ public class PollController {
     @ResponseStatus(HttpStatus.CREATED)
     public PollResponse castVote(@PathVariable Long pollId,
                                  @Valid @RequestBody VoteRequest request,
-                                 @RequestAttribute(AuthInterceptor.VOTER_EMAIL) String voterEmail) {
+                                 @RequestAttribute(AuthInterceptor.VOTER_EMAIL) String voterEmail,
+                                 @RequestAttribute(AuthInterceptor.IS_ADMIN) boolean admin) {
+        // The admin login is public, so letting it vote would add votes anyone could cast.
+        if (admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "The admin account can't vote.");
+        }
         return pollService.castVote(pollId, request.optionId(), voterEmail);
     }
 }

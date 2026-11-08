@@ -15,4 +15,7 @@ public interface VoteRepo extends JpaRepository<Vote, Long> {
 
     @Query("select v.option.id as optionId, count(v) as total from Vote v group by v.option.id")
     List<OptionCount> countVotesByOption();
+
+    @Query("select count(distinct v.voterEmail) from Vote v")
+    long countDistinctVoters();
 }

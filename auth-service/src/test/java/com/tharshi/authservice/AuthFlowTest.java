@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -120,6 +121,81 @@ class AuthFlowTest {
         signIn("long@example.com", "é".repeat(40))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("That password is too long."));
+    }
+
+    private static String tokenFrom(ResultActions signIn) throws Exception {
+        return signIn.andReturn().getResponse().getContentAsString()
+                .replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+    }
+
+    @Test
+    void adminSignsInWithoutCreatingAUserRow() throws Exception {
+        String token = tokenFrom(signIn("Admin@Gmail.com", "pass-admin123")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value(true))
+                .andExpect(jsonPath("$.email").value("admin@gmail.com")));
+
+        assertEquals("admin", SignedJWT.parse(token).getJWTClaimsSet().getClaim("role"));
+        assertEquals(0, userRepo.count());
+    }
+
+    @Test
+    void wrongAdminPasswordIsRejectedAndCannotClaimTheEmail() throws Exception {
+        signIn("admin@gmail.com", "someone-elses-password")
+                .andExpect(status().isUnauthorized());
+
+        assertEquals(0, userRepo.count());
+    }
+
+    @Test
+    void normalUsersGetNoAdminRole() throws Exception {
+        String token = tokenFrom(signIn("voter@example.com", "correct-horse")
+                .andExpect(jsonPath("$.admin").value(false)));
+
+        assertEquals(null, SignedJWT.parse(token).getJWTClaimsSet().getClaim("role"));
+    }
+
+    @Test
+    void adminStatsCountRegisteredUsers() throws Exception {
+        signIn("one@example.com", "correct-horse");
+        signIn("two@example.com", "correct-horse");
+        String token = tokenFrom(signIn("admin@gmail.com", "pass-admin123"));
+
+        mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registeredUsers").value(2));
+    }
+
+    @Test
+    void anOldUserRowForTheAdminEmailIsNotCountedAndGivesNoAccess() throws Exception {
+        userRepo.saveAndFlush(new User("admin@gmail.com", "old-hash"));
+        String token = tokenFrom(signIn("admin@gmail.com", "pass-admin123"));
+
+        mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.registeredUsers").value(0));
+        signIn("admin@gmail.com", "old-hash").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminStatsRefuseEveryoneElse() throws Exception {
+        String voterToken = tokenFrom(signIn("voter@example.com", "correct-horse"));
+
+        mvc.perform(get("/api/admin/stats"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer not-a-token"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + voterToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theClientCanCallAdminStatsAcrossOrigins() throws Exception {
+        mvc.perform(options("/api/admin/stats")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
     }
 
     @Test

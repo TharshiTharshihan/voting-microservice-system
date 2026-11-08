@@ -25,6 +25,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -191,6 +192,66 @@ class VotingFlowTest {
                     voteRepo.saveAndFlush(new com.tharshi.votingservice.model.Vote(
                             poll, poll.getOptions().get(1), "race@example.com"));
                 }));
+    }
+
+    private static String adminBearer() throws Exception {
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer("auth-service")
+                .subject("admin@gmail.com")
+                .claim("role", "admin")
+                .expirationTime(Date.from(Instant.now().plus(Duration.ofMinutes(5))))
+                .build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        jwt.sign(new MACSigner(SECRET.getBytes(StandardCharsets.UTF_8)));
+        return "Bearer " + jwt.serialize();
+    }
+
+    @Test
+    void adminSeesTotalsAndPercentagesForEveryPollWithoutVoting() throws Exception {
+        vote("first@example.com", pollId, firstOptionId).andExpect(status().isCreated());
+        vote("second@example.com", pollId, firstOptionId).andExpect(status().isCreated());
+        vote("third@example.com", pollId, secondOptionId).andExpect(status().isCreated());
+        vote("first@example.com", otherPollId, otherPollOptionId).andExpect(status().isCreated());
+
+        String body = mvc.perform(get("/api/admin/stats").header("Authorization", adminBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.peopleVoted").value(3))
+                .andExpect(jsonPath("$.totalVotes").value(4))
+                .andExpect(jsonPath("$.polls.length()").value(4))
+                .andExpect(jsonPath("$.polls[0].totalVotes").value(3))
+                .andExpect(jsonPath("$.polls[0].options[0].votes").value(2))
+                .andExpect(jsonPath("$.polls[0].options[0].percent").value(67))
+                .andExpect(jsonPath("$.polls[0].options[1].percent").value(33))
+                .andExpect(jsonPath("$.polls[2].totalVotes").value(0))
+                .andExpect(jsonPath("$.polls[2].options[0].votes").value(0))
+                .andExpect(jsonPath("$.polls[2].options[0].percent").value(0))
+                .andReturn().getResponse().getContentAsString();
+
+        // The admin login is public, so voters' emails must never be in this response.
+        assertFalse(body.contains("@example.com"));
+    }
+
+    @Test
+    void adminStatsRefuseEveryoneElse() throws Exception {
+        mvc.perform(get("/api/admin/stats"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/stats").header("Authorization", bearer("voter@example.com")))
+                .andExpect(status().isForbidden());
+        // A normal token can't become an admin one just by using the admin's email.
+        mvc.perform(get("/api/admin/stats").header("Authorization", bearer("admin@gmail.com")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theAdminAccountCannotVote() throws Exception {
+        mvc.perform(post("/api/polls/" + pollId + "/votes")
+                        .header("Authorization", adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"optionId\":" + firstOptionId + "}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("The admin account can't vote."));
+
+        assertEquals(0, voteRepo.count());
     }
 
     @Test

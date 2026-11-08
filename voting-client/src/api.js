@@ -50,6 +50,15 @@ export function castVote(token, pollId, optionId) {
   })
 }
 
+// Users live in auth-service and votes in voting-service, so the panel asks both.
+export async function fetchAdminStats(token) {
+  const [users, votes] = await Promise.all([
+    request(`${AUTH_URL}/api/admin/stats`, { headers: authHeaders(token) }),
+    request(`${VOTING_URL}/api/admin/stats`, { headers: authHeaders(token) }),
+  ])
+  return { ...users, ...votes }
+}
+
 export function loadSession() {
   try {
     return JSON.parse(localStorage.getItem(SESSION_KEY))

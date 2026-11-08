@@ -1,5 +1,6 @@
 package com.tharshi.votingservice.service;
 
+import com.tharshi.votingservice.dto.AdminStatsResponse;
 import com.tharshi.votingservice.dto.OptionResponse;
 import com.tharshi.votingservice.dto.PollResponse;
 import com.tharshi.votingservice.exception.ApiException;
@@ -40,8 +41,21 @@ public class PollService {
                 .collect(Collectors.toMap(vote -> vote.getPoll().getId(), vote -> vote.getOption().getId()));
 
         return pollRepo.findAllByOrderByIdAsc().stream()
-                .map(poll -> toResponse(poll, counts, myVotes.get(poll.getId())))
+                .map(poll -> {
+                    Long myOptionId = myVotes.get(poll.getId());
+                    return toResponse(poll, counts, myOptionId, myOptionId != null);
+                })
                 .toList();
+    }
+
+    /** Every poll's results, whether or not the admin has voted. */
+    @Transactional(readOnly = true)
+    public AdminStatsResponse adminStats() {
+        Map<Long, Long> counts = countsByOption();
+        List<PollResponse> polls = pollRepo.findAllByOrderByIdAsc().stream()
+                .map(poll -> toResponse(poll, counts, null, true))
+                .toList();
+        return new AdminStatsResponse(voteRepo.countDistinctVoters(), voteRepo.count(), polls);
     }
 
     /** One vote per email in each poll. A vote can't be changed once it's cast. */
@@ -62,7 +76,7 @@ public class PollService {
             // rule on (poll, voter_email) is what finally stops the second vote.
             throw alreadyVoted();
         }
-        return toResponse(poll, countsByOption(), option.getId());
+        return toResponse(poll, countsByOption(), option.getId(), true);
     }
 
     private ApiException alreadyVoted() {
@@ -74,11 +88,10 @@ public class PollService {
                 .collect(Collectors.toMap(OptionCount::getOptionId, OptionCount::getTotal));
     }
 
-    private PollResponse toResponse(Poll poll, Map<Long, Long> counts, Long myOptionId) {
+    private PollResponse toResponse(Poll poll, Map<Long, Long> counts, Long myOptionId, boolean showResults) {
         long total = poll.getOptions().stream()
                 .mapToLong(option -> counts.getOrDefault(option.getId(), 0L))
                 .sum();
-        boolean showResults = myOptionId != null;
 
         List<OptionResponse> options = poll.getOptions().stream()
                 .map(option -> {

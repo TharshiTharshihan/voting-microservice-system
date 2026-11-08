@@ -1,8 +1,6 @@
 # Show of Hands: a voting system built with microservices
 
-Users sign in with an email and password, then vote once in each of four polls.
-
-The older quiz code (`client`, `quizApp`, `question-service`) is separate and isn't used by this system.
+Users sign in with an email and password, then vote once in each of four polls. An admin panel shows the vote counts and percentages.
 
 | Folder | What it is | Port | Database |
 |---|---|---|---|
@@ -109,18 +107,30 @@ Use those exact names. You don't need to create any tables, because the services
 
 ### 4. Add your username and password
 
-Open the `.env` file in the `Quiz-Application` folder and change these two lines:
+In the `voting-application` folder, copy `.env.example` to `.env` if you don't have a `.env` yet. Then change these two lines:
 
 ```
 DB_USERNAME=postgres
 DB_PASSWORD=your_pgadmin_password
 ```
 
-Leave `JWT_SECRET` as it is. Both services read this one file. Git ignores it, so your password won't be committed.
+If you copied `.env.example`, also change `JWT_SECRET` to your own random text of at least 32 characters. Both services read this one file. Git ignores it, so your password won't be committed.
+
+### How the services read `.env`
+
+Keep `.env` in the `voting-application` folder. Don't move it into `src/main/resources`, because everything in that folder gets packaged into the built jar, including your password.
+
+Each service's `application.properties` loads the file with this line, which looks in the folder the service runs from and then the folder above it:
+
+```properties
+spring.config.import=optional:file:.env[.properties],optional:file:../.env[.properties]
+```
+
+The values are then used by name, such as `spring.datasource.password=${DB_PASSWORD}`. To add a new setting, add it to `.env`, use it in `application.properties`, and add it with a placeholder value to `.env.example`.
 
 ## Run the project
 
-You need three terminals, all starting in the `Quiz-Application` folder. Start them in this order.
+You need three terminals, all starting in the `voting-application` folder. Start them in this order.
 
 **Terminal 1: auth-service**
 
@@ -147,6 +157,16 @@ npm run dev
 Then open <http://localhost:5173>.
 
 `npm install` is only needed the first time.
+
+**Restart a service after changing its Java code.** A service keeps running the code it started with, even after a rebuild. The React client updates by itself while `npm run dev` is running.
+
+### Run the services in IntelliJ IDEA
+
+1. Open the `voting-application` folder as the project.
+2. If a service isn't recognised, right-click its `pom.xml` and choose **Add as Maven Project**.
+3. Open `AuthServiceApplication` or `VotingServiceApplication` and click the green **Run** arrow.
+
+If you see `Could not resolve placeholder 'DB_USERNAME'`, open **Run > Edit Configurations** and set **Working directory** to that service's own folder.
 
 ### See your data in pgAdmin
 
@@ -179,12 +199,65 @@ ORDER BY p.id, votes DESC;
 | `Could not resolve placeholder 'DB_USERNAME'` | The service can't find `.env` | Run it from its own folder, as shown above |
 | `Can't reach the server` on the website | A service isn't running | Check terminals 1 and 2 |
 | `Port 8081 was already in use` | That service is already running | Close the other copy |
+| `No static resource api/admin/stats` | `auth-service` is still running code from before the admin panel | Restart it |
+| Admin login says `Wrong password for this email.` | An old `auth-service` is running, and it treats the admin email as a normal account | Restart it, then use the password in the Admin panel section |
+| A table seems empty in pgAdmin | The left panel hasn't refreshed, or you're in the wrong database | Right-click **Tables** and choose **Refresh**. Users are in `auth_db` and votes are in `voting_db` |
 
 The Avast fix makes Java use the Windows certificate list and keeps certificate checks on:
 
 ```powershell
 $env:MAVEN_OPTS="-Djavax.net.ssl.trustStoreType=Windows-ROOT"
 ```
+
+## Admin panel
+
+Sign in on the normal sign-in page with the demo admin login, and you're taken to `/admin`:
+
+| Email | Password |
+|---|---|
+| `admin@gmail.com` | `pass-admin123` |
+
+The panel shows the number of registered users, how many people voted, turnout, total votes, and the votes and percentage for each option in every poll.
+
+- **The login is public.** It's hard-coded in `AuthService.java` and shown on the sign-in page, so anyone can open the panel.
+- **The panel is read-only and shows totals only.** It never shows who voted for what, and the admin account can't vote. Keep it this way unless you replace the public login.
+- **It bypasses the "vote first" rule.** Anyone using the admin login can see results before voting.
+- **Users and votes come from different services.** The browser asks `GET /api/admin/stats` on both `auth-service` and `voting-service`, because each service only reads its own database.
+
+## What to know before deploying
+
+### Decide these first
+
+- **Anyone can open the admin panel.** The admin login is public, so everyone who visits the site can see the counts. To make the panel private, change the password in `AuthService.java` and remove the login from `SignIn.jsx`. It's still in the code, so anyone who can read the repo can see it.
+- **The admin login reveals results before voting.** The app normally hides results until someone has voted, so early results can't sway them. Anyone using the admin login skips that rule.
+- **Replace the public login before adding admin controls.** It's safe today only because the panel can't change anything. If it could edit or close polls, anyone could do that too.
+- **Votes can't be fully trusted yet.** Emails aren't verified, so one person can vote several times using made-up addresses. See [Known limits](#known-limits).
+
+### Settings to change
+
+Set these on your host. The `.env` file is ignored by Git, so it won't be deployed with your code.
+
+| Setting | Used by | What to set |
+|---|---|---|
+| `DB_HOST`, `DB_PORT` | Both services | Your database server. These default to `localhost` and `5432`. |
+| `DB_USERNAME`, `DB_PASSWORD` | Both services | Your database login. Don't reuse your local password. |
+| `JWT_SECRET` | Both services | A new random secret of at least 32 characters. It must be the same in both services. Don't reuse your local one. |
+| `APP_CORS_ALLOWED_ORIGIN` | Both services | Your website's address, such as `https://vote.example.com`. Other addresses are blocked. |
+| `VITE_AUTH_URL` | React client | The public address of `auth-service`. |
+| `VITE_VOTING_URL` | React client | The public address of `voting-service`. |
+
+Set the two `VITE_` values **before** running `npm run build`, because they're built into the website's files. Changing them later needs a new build. If they're missing, the live site will try to call `localhost`.
+
+### Before you go live
+
+1. Create the `auth_db` and `voting_db` databases on your database server.
+2. Use HTTPS for the website and both services. Without it, passwords and tokens travel unencrypted.
+3. Set your host to send unknown URLs to `index.html`. Otherwise, refreshing `/admin` or `/polls/1` gives a 404.
+4. Limit sign-in attempts, which the app doesn't do yet. Without a limit, people can keep guessing passwords and creating accounts.
+5. Plan database backups. Votes and users exist only in PostgreSQL.
+6. Check that `ddl-auto=update` is safe for your changes, because it can't handle every change, such as renaming a column. Back up the database before deploying changes to the models.
+
+After deploying, sign in as a test user and cast a vote, then check that the count appears in the admin panel. Test votes can't be removed from the website, so delete them from the `vote` table afterwards.
 
 ## Run the tests
 
@@ -202,7 +275,8 @@ The tests use a temporary in-memory database, so they don't need PostgreSQL and 
 - **A mistyped email creates a new account,** because there's no signup step to catch it.
 - **There's no password reset.** To reset a user, delete their row from `users` in pgAdmin. Their votes stay, and the next sign-in with that email sets a new password.
 - **Sign-in attempts aren't rate limited.** Add a limit before putting this on the public internet.
-- **Local use only for now.** A real deployment needs HTTPS and an updated `app.cors.allowed-origin`.
+- **The admin login is public and hard-coded.** See [What to know before deploying](#what-to-know-before-deploying).
+- **The app is set up for local use by default.** The same section lists what to change for a real deployment.
 
 To change the polls, edit `PollSeeder.java`. It only runs when the `poll` table is empty, so changes apply to a new database.
 
@@ -216,7 +290,7 @@ These four give the most value for the effort:
 
 1. **Docker Compose:** start everything with one command.
 2. **Google sign-in:** make "one email, one vote" trustworthy.
-3. **Admin page and closing dates:** run new polls without editing code.
+3. **Poll management and closing dates:** run new polls without editing code.
 4. **Tests on real PostgreSQL:** catch database problems the in-memory tests can't.
 
 ### Make the votes trustworthy
@@ -233,7 +307,7 @@ These four give the most value for the effort:
 
 | Idea | Why it helps | Effort |
 |---|---|---|
-| Admin role and page | Create, edit and close polls from the website instead of editing `PollSeeder.java`. | Large |
+| Poll management for admins | Create, edit and close polls from the website instead of editing `PollSeeder.java`. Needs a private admin login first. | Large |
 | Closing dates | Gives each poll a clear end and final result. | Small |
 | Shuffle the option order | Python is always listed first in its poll, and first place can attract extra votes. Shuffling for each voter reduces this. | Small |
 | Live results | Update the bars as votes arrive, using Server-Sent Events. | Medium |

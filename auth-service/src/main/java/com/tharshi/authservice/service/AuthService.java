@@ -1,5 +1,7 @@
 package com.tharshi.authservice.service;
 
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.tharshi.authservice.dto.AdminStatsResponse;
 import com.tharshi.authservice.dto.SignInRequest;
 import com.tharshi.authservice.dto.SignInResponse;
 import com.tharshi.authservice.exception.ApiException;
@@ -25,6 +27,15 @@ public class AuthService {
     /** BCrypt only reads the first 72 bytes of a password. */
     private static final int MAX_PASSWORD_BYTES = 72;
 
+    /**
+     * Demo admin login. It's shown on the sign-in page, so anyone can use it.
+     * The admin panel is read-only and shows totals only for that reason.
+     */
+    private static final String ADMIN_EMAIL = "admin@gmail.com";
+    private static final String ADMIN_PASSWORD = "pass-admin123";
+
+    private static final String BEARER = "Bearer ";
+
     private final UserRepo userRepo;
     private final JwtService jwtService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -41,6 +52,11 @@ public class AuthService {
 
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "That password is too long.");
+        }
+
+        // Checked before the database, so nobody can register the admin email as a normal account.
+        if (ADMIN_EMAIL.equals(email)) {
+            return signInAdmin(password);
         }
 
         Optional<User> existing = userRepo.findByEmail(email);
@@ -60,6 +76,26 @@ public class AuthService {
         }
     }
 
+    public AdminStatsResponse adminStats(String authorization) {
+        String token = authorization != null && authorization.startsWith(BEARER)
+                ? authorization.substring(BEARER.length())
+                : "";
+        JWTClaimsSet claims = jwtService.verifiedClaims(token)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Please sign in again."));
+        if (!jwtService.isAdmin(claims)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only the admin can see this.");
+        }
+        // A row can exist if this email signed up before the admin login was added.
+        return new AdminStatsResponse(userRepo.countByEmailNot(ADMIN_EMAIL));
+    }
+
+    private SignInResponse signInAdmin(String password) {
+        if (!ADMIN_PASSWORD.equals(password)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong password for this email.");
+        }
+        return new SignInResponse(jwtService.createAdminToken(ADMIN_EMAIL), ADMIN_EMAIL, false, true);
+    }
+
     private SignInResponse signInExisting(User user, String password) {
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong password for this email.");
@@ -68,6 +104,6 @@ public class AuthService {
     }
 
     private SignInResponse response(User user, boolean newAccount) {
-        return new SignInResponse(jwtService.createToken(user), user.getEmail(), newAccount);
+        return new SignInResponse(jwtService.createToken(user), user.getEmail(), newAccount, false);
     }
 }

@@ -129,6 +129,11 @@ export default function SignIn({ onSignedIn }) {
             <strong>First time here?</strong> There's no signup. Just enter your email and choose a
             password, and your account is ready. Remember it, because there's no reset link yet.
           </p>
+
+          <p className="signin-note">
+            <strong>Want to see the vote counts?</strong> Sign in with the demo admin login:
+            {' '}<code>admin@gmail.com</code> / <code>pass-admin123</code>
+          </p>
         </form>
       </main>
     </div>

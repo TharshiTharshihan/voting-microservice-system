@@ -14,6 +14,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class AuthInterceptor implements HandlerInterceptor {
 
     public static final String VOTER_EMAIL = "voterEmail";
+    public static final String IS_ADMIN = "isAdmin";
     private static final String BEARER = "Bearer ";
 
     private final TokenService tokenService;
@@ -30,14 +31,15 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        String email = header != null && header.startsWith(BEARER)
-                ? tokenService.verifiedEmail(header.substring(BEARER.length())).orElse(null)
+        TokenUser user = header != null && header.startsWith(BEARER)
+                ? tokenService.verifiedUser(header.substring(BEARER.length())).orElse(null)
                 : null;
-        if (email == null) {
+        if (user == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         }
 
-        request.setAttribute(VOTER_EMAIL, email);
+        request.setAttribute(VOTER_EMAIL, user.email());
+        request.setAttribute(IS_ADMIN, user.admin());
         return true;
     }
 }

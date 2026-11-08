@@ -23,8 +23,8 @@ public class TokenService {
         this.verifier = new MACVerifier(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Returns the voter's email, or empty if the token is forged, expired or malformed. */
-    public Optional<String> verifiedEmail(String token) {
+    /** Returns who the token belongs to, or empty if it's forged, expired or malformed. */
+    public Optional<TokenUser> verifiedUser(String token) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);
             if (!JWSAlgorithm.HS256.equals(jwt.getHeader().getAlgorithm()) || !jwt.verify(verifier)) {
@@ -37,7 +37,7 @@ public class TokenService {
                     || claims.getSubject() == null) {
                 return Optional.empty();
             }
-            return Optional.of(claims.getSubject());
+            return Optional.of(new TokenUser(claims.getSubject(), "admin".equals(claims.getClaim("role"))));
         } catch (ParseException | JOSEException e) {
             return Optional.empty();
         }
